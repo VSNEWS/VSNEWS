@@ -38,7 +38,8 @@ jobs:
         run: |
           git config user.name "VSNEWS"
           git config user.email "41898282+VSNEWS@users.noreply.github.com"
-          git add latest.md archive
+          git add -A -- "VsNews最新新闻.md" archive
+          git rm -f --ignore-unmatch -- latest.md
           if git diff --cached --quiet; then
             echo "no headline change"
             exit 0
