@@ -18,6 +18,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 LATEST_PATH = ROOT / "latest.md"
+ARCHIVE_DIR = ROOT / "archive"
 CARD_TEMPLATE = ROOT / "hf" / "README.md"
 SITE = "https://www.vsnews.ai"
 API_URL = f"{SITE}/api/news/latest?lang=cn&limit=8"
@@ -118,11 +119,48 @@ def render_latest(items: list[dict], day: str) -> str:
     body = headline_lines(items)
     return (
         f"# VsNews 最新快讯\n\n"
-        f"来源：[VsNews]({SITE})。这一页在每个工作日更新，标题链回原文。\n\n"
+        f"来源：[VsNews]({SITE})。这一页是当天快讯，标题链回原文。"
+        f"每一天的副本保存在 [归档](archive/README.md)。\n\n"
         f"更新日期：{day}（北京时间）\n\n"
         f"{body}\n\n"
         f"更多快讯见 {SITE}/news ，订阅 {SITE}/news/rss.xml 。\n"
     )
+
+
+def render_archive_page(items: list[dict], day: str) -> str:
+    body = headline_lines(items)
+    return (
+        f"# VsNews 快讯 {day}\n\n"
+        f"来源：[VsNews]({SITE})。这是 {day}（北京时间）的快讯副本，标题链回原文。\n\n"
+        f"{body}\n\n"
+        f"当天页面见 [latest.md](../latest.md)，全部日期见 [归档目录](README.md)。\n"
+    )
+
+
+def render_archive_index(days: list[str]) -> str:
+    lines = "\n".join(f"- [{day}]({day}.md)" for day in days) or "还没有归档。"
+    return (
+        f"# VsNews 快讯归档\n\n"
+        f"每个工作日保存一份，日期为北京时间。当天内容在 [latest.md](../latest.md)。\n\n"
+        f"{lines}\n"
+    )
+
+
+def archive_days() -> list[str]:
+    if not ARCHIVE_DIR.is_dir():
+        return []
+    days = [path.stem for path in ARCHIVE_DIR.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md")]
+    return sorted(set(days), reverse=True)
+
+
+def write_if_changed(path: Path, text: str) -> None:
+    previous = path.read_text(encoding="utf-8") if path.exists() else ""
+    if text == previous:
+        print(f"{path.relative_to(ROOT)} unchanged")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    print(f"wrote {path.relative_to(ROOT)}")
 
 
 def hf_request(method: str, url: str, token: str, payload: dict | None = None, content_type: str | None = None) -> tuple[int, str]:
@@ -172,19 +210,19 @@ def mirror_huggingface(card: str, token: str) -> None:
 def main() -> None:
     items = load_items()
     day = datetime.now(CST).strftime("%Y-%m-%d")
-    latest = render_latest(items, day)
-    previous = LATEST_PATH.read_text(encoding="utf-8") if LATEST_PATH.exists() else ""
-    if latest != previous:
-        LATEST_PATH.write_text(latest, encoding="utf-8", newline="\n")
-        print(f"wrote {LATEST_PATH}")
-    else:
-        print("latest.md unchanged")
+    write_if_changed(ARCHIVE_DIR / f"{day}.md", render_archive_page(items, day))
+    write_if_changed(ARCHIVE_DIR / "README.md", render_archive_index(archive_days()))
+    write_if_changed(LATEST_PATH, render_latest(items, day))
     token = (os.environ.get("HF_TOKEN") or "").strip()
     if not token:
         print("HF_TOKEN unset, skipped huggingface")
         return
     template = CARD_TEMPLATE.read_text(encoding="utf-8")
-    section = f"更新日期：{day}（北京时间）\n\n{headline_lines(items)}\n"
+    section = (
+        f"更新日期：{day}（北京时间）\n\n"
+        f"{headline_lines(items)}\n\n"
+        f"历史按日保存在 https://github.com/VSNEWS/VSNEWS/tree/main/archive 。\n"
+    )
     if "<!--LATEST-->" not in template:
         raise SystemExit("hf/README.md is missing <!--LATEST-->")
     mirror_huggingface(template.replace("<!--LATEST-->", section), token)
