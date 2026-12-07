@@ -17,8 +17,10 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-LATEST_PATH = ROOT / "latest.md"
+LATEST_PATH = ROOT / "VsNews最新新闻.md"
+LEGACY_LATEST = ROOT / "latest.md"
 ARCHIVE_DIR = ROOT / "archive"
+DAY_LABEL = "VsNews新闻"
 CARD_TEMPLATE = ROOT / "hf" / "README.md"
 SITE = "https://www.vsnews.ai"
 API_URL = f"{SITE}/api/news/latest?lang=cn&limit=8"
@@ -115,33 +117,37 @@ def headline_lines(items: list[dict]) -> str:
             lines.append(f"  {esc(item["summary"])}")
     return "\n".join(lines)
 
+def day_filename(day: str) -> str:
+    return f"{day}-{DAY_LABEL}.md"
+
+
 def render_latest(items: list[dict], day: str) -> str:
     body = headline_lines(items)
     return (
-        f"# VsNews 最新快讯\n\n"
-        f"来源：[VsNews]({SITE})。这一页是当天快讯，标题链回原文。"
-        f"每一天的副本保存在 [归档](archive/README.md)。\n\n"
+        f"# VsNews 最新新闻\n\n"
+        f"来源：[VsNews]({SITE})，AI、科技与财经新闻。这一页是当天新闻，标题链回原文。"
+        f"每一天的副本在 [VsNews新闻归档](archive/README.md)。\n\n"
         f"更新日期：{day}（北京时间）\n\n"
         f"{body}\n\n"
-        f"更多快讯见 {SITE}/news ，订阅 {SITE}/news/rss.xml 。\n"
+        f"更多新闻见 {SITE}/news ，订阅 {SITE}/news/rss.xml 。\n"
     )
 
 
 def render_archive_page(items: list[dict], day: str) -> str:
     body = headline_lines(items)
     return (
-        f"# VsNews 快讯 {day}\n\n"
-        f"来源：[VsNews]({SITE})。这是 {day}（北京时间）的快讯副本，标题链回原文。\n\n"
+        f"# {day} VsNews 新闻\n\n"
+        f"来源：[VsNews]({SITE})。这是 {day}（北京时间）的 AI、科技与财经新闻，标题链回原文。\n\n"
         f"{body}\n\n"
-        f"当天页面见 [latest.md](../latest.md)，全部日期见 [归档目录](README.md)。\n"
+        f"当天新闻见 [VsNews最新新闻](../VsNews最新新闻.md)，全部日期见 [新闻归档](README.md)。\n"
     )
 
 
 def render_archive_index(days: list[str]) -> str:
-    lines = "\n".join(f"- [{day}]({day}.md)" for day in days) or "还没有归档。"
+    lines = "\n".join(f"- [{day} {DAY_LABEL}]({day_filename(day)})" for day in days) or "还没有归档。"
     return (
-        f"# VsNews 快讯归档\n\n"
-        f"每个工作日保存一份，日期为北京时间。当天内容在 [latest.md](../latest.md)。\n\n"
+        f"# VsNews 新闻归档\n\n"
+        f"每个工作日一份 AI、科技与财经新闻，日期为北京时间。当天内容在 [VsNews最新新闻](../VsNews最新新闻.md)。\n\n"
         f"{lines}\n"
     )
 
@@ -149,10 +155,21 @@ def render_archive_index(days: list[str]) -> str:
 def archive_days() -> list[str]:
     if not ARCHIVE_DIR.is_dir():
         return []
-    days = [path.stem for path in ARCHIVE_DIR.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md")]
+    days = []
+    for path in ARCHIVE_DIR.glob(f"[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-{DAY_LABEL}.md"):
+        days.append(path.name[:10])
     return sorted(set(days), reverse=True)
 
 
+def remove_legacy_names() -> None:
+    if LEGACY_LATEST.exists():
+        LEGACY_LATEST.unlink()
+        print("removed latest.md")
+    if not ARCHIVE_DIR.is_dir():
+        return
+    for path in ARCHIVE_DIR.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md"):
+        path.unlink()
+        print(f"removed {path.relative_to(ROOT)}")
 def write_if_changed(path: Path, text: str) -> None:
     previous = path.read_text(encoding="utf-8") if path.exists() else ""
     if text == previous:
@@ -210,9 +227,10 @@ def mirror_huggingface(card: str, token: str) -> None:
 def main() -> None:
     items = load_items()
     day = datetime.now(CST).strftime("%Y-%m-%d")
-    write_if_changed(ARCHIVE_DIR / f"{day}.md", render_archive_page(items, day))
+    write_if_changed(ARCHIVE_DIR / day_filename(day), render_archive_page(items, day))
     write_if_changed(ARCHIVE_DIR / "README.md", render_archive_index(archive_days()))
     write_if_changed(LATEST_PATH, render_latest(items, day))
+    remove_legacy_names()
     token = (os.environ.get("HF_TOKEN") or "").strip()
     if not token:
         print("HF_TOKEN unset, skipped huggingface")
