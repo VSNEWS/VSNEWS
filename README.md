@@ -13,7 +13,8 @@ VsNews publishes real-time news on AI, technology, and markets. The site is Chin
 - 中文 RSS：https://www.vsnews.ai/news/rss.xml
 - 英文 RSS：https://www.vsnews.ai/news/rss.xml?lang=en
 - 站点地图：https://www.vsnews.ai/sitemap.xml
-- 本仓库每天更新的标题列表：[latest.md](latest.md)
+- 本仓库每天更新的新闻：[VsNews最新新闻](VsNews最新新闻.md)
+- 按日保留的历史新闻：[新闻归档](archive/README.md)
 
 ## 频道
 
