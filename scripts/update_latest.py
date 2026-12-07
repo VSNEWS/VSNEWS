@@ -117,10 +117,10 @@ def headline_lines(items: list[dict]) -> str:
 def render_latest(items: list[dict], day: str) -> str:
     body = headline_lines(items)
     return (
-        f"# VsNews 最新快讯\n\n",
-        f"来源：[VsNews]({SITE})。这一页在每个工作日更新，标题链回原文。\n\n",
-        f"更新日期：{day}（北京时间）\n\n",
-        f"{body}\n\n",
+        f"# VsNews 最新快讯\n\n"
+        f"来源：[VsNews]({SITE})。这一页在每个工作日更新，标题链回原文。\n\n"
+        f"更新日期：{day}（北京时间）\n\n"
+        f"{body}\n\n"
         f"更多快讯见 {SITE}/news ，订阅 {SITE}/news/rss.xml 。\n"
     )
 
