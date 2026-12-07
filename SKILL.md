@@ -3,7 +3,7 @@ name: vsnews
 description: >-
   查询 VsNews（vsnews.ai）站内快讯：最新快讯、按频道浏览（AI、加密、美股、港股、外汇、
   大宗商品、债券、科技、宏观、体育）、站内搜索、读取单篇详情、查看推特账号的帖子。
-  只要用户提到 vsnews、www.vsnews.ai、山狮，或要求获取 VsNews 的新闻/快讯，
+  只要用户提到 vsnews、www.vsnews.ai或者要求获取 VsNews 的新闻/快讯，
   或要连接 VsNews MCP，就使用本 skill，即使用户没有明确说「调用接口」。
   只返回 VsNews 自己提供的内容，不引用其他媒体。
 ---
