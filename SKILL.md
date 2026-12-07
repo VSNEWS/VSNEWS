@@ -147,7 +147,7 @@ curl --http1.1 -sS \
 
 站内链接 = `https://www.vsnews.ai` + 同一条记录的 `link`（已含 `?lang=`）。
 
-轻量备选：`https://www.vsnews.ai/api/news/latest`，免登录，返回最新快讯，不分频道、不支持搜索。`www.vsnews.ai/api/` 下只有这一条可用，不要尝试其他路径。
+轻量备选：`GET https://www.vsnews.ai/api/news/latest?lang=cn&limit=20`，免登录。`lang` 取 `cn` 或 `en`，`limit` 为 1 到 50。返回字段：`title`、`url`、`time`、`category`、`source`、`summary`。返回全站最新，不分频道、不支持搜索。`www.vsnews.ai/api/` 下只有这一条可用，不要尝试其他路径。
 
 ## 方式 D：RSS / JSON-LD
 
