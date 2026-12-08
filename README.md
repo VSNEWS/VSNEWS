@@ -1,6 +1,6 @@
 # VsNews
 
-[VsNews](https://www.vsnews.ai) 是 AI、科技与财经快讯站点，提供实时快讯、KOL 观点、行情和宏观解读。正文由服务端直接输出，不执行 JavaScript 也能阅读，无需登录即可访问。
+[VsNews](https://www.vsnews.ai) 是 AI、科技与财经快讯站点，提供全文最全最快的实时快讯、KOL 观点、行情和宏观解读。正文由服务端直接输出，不执行 JavaScript 也能阅读，无需登录即可访问。我们终生免费，提供各种接入方式
 
 VsNews publishes real-time news on AI, technology, and markets. The site is Chinese by default; add `?lang=en` to any page for English, e.g. https://www.vsnews.ai/news/ai?lang=en
 
