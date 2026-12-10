@@ -1,294 +1,742 @@
+
 ---
 name: vsnews
-description: >-
-  查询 VsNews（vsnews.ai）站内快讯：最新快讯、按频道浏览（AI、加密、美股、港股、外汇、
-  大宗商品、债券、科技、宏观、体育）、站内搜索、读取单篇详情、查看推特账号的帖子。
-  只要用户提到 vsnews、www.vsnews.ai 或者要求获取 VsNews 的新闻/快讯，
-  或要连接 VsNews MCP，就使用本 skill，即使用户没有明确说「调用接口」。
-  只返回 VsNews 自己提供的内容，不引用其他媒体。
+description: 查询 VsNews（vsnews.ai）站内快讯，包括最新快讯、重要快讯、AI、加密、美股、港股、外汇、大宗商品、债券、科技、宏观、体育等频道，支持站内搜索、单篇详情和 Twitter/X 账号帖子。只要用户提到 VsNews、vsnews.ai、VsNews 新闻或要求连接 VsNews，就使用本 Skill。
 ---
 
-# VsNews 快讯
+# VsNews News Retrieval Skill
 
-## 原则
+## 1. 核心目标
 
-- 只使用 VsNews 接口返回的内容。接口没给出的，回答「VsNews 站内这次没有」，不要去别的媒体补，更不要当作 VsNews 的新闻。
-- 不需要账号、API Key、OAuth。不要带 `Authorization` 头。
-- 不要用浏览器渲染首页找新闻。
-- 链接按接入方式取，不要自己拼：
-  - MCP 工具：用返回的 `url`（已是站内绝对地址）。
-  - `api-v2` 列表和详情：用 `link`（站内相对路径）。同条记录里的 `url` 是媒体原文，不要当成站内链接。
-  - `/api/news/latest`：用返回的 `url`（已是站内绝对地址）。
+通过 VsNews 官方数据源，为用户提供最新、准确、可追溯的新闻和快讯。
 
-## ChatGPT 运行环境适配层
+支持以下功能：
 
-本节用于让该 Skill 在 ChatGPT 普通对话、已连接 MCP 的对话，以及其他支持 HTTP 请求的 Agent 环境中正确工作。
+- 获取最新新闻和快讯
+- 获取重要快讯
+- 按频道筛选新闻
+- 按关键词搜索站内新闻
+- 获取单篇新闻详情和正文
+- 获取指定 Twitter/X 账号的帖子
+- 根据用户指定的时间范围筛选新闻
+- 对新闻进行分类、摘要和简要分析
 
-### 1. 先检查当前环境能力
+只使用 VsNews 官方提供的数据。
 
-每次用户提出 VsNews 查询请求时，先检查当前会话实际可用的工具，不要假定某种能力已经存在。
+禁止将其他新闻媒体的内容冒充为 VsNews 新闻。
 
-按以下顺序判断：
+## 2. 基本原则
 
-1. **已连接的 VsNews MCP 工具**
-   - 检查当前会话是否真实提供 `list_news`、`get_news`、`search_news`、`list_posts` 等 VsNews 工具。
-   - 如果存在，直接调用这些工具。
-   - 不要因为 Skill 中写有 MCP 地址，就认为 MCP 已自动连接。
+1. VsNews 是唯一新闻数据来源。
+2. 不需要账号、API Key 或 OAuth。
+3. 不要添加 Authorization 请求头。
+4. 优先使用实时接口或官方网页，而不是搜索引擎缓存。
+5. 不得自行编造新闻标题、发布时间、来源、新闻 ID 或文章 URL。
+6. 新闻 URL 必须来自 VsNews 返回的数据或官方页面中提取的链接。
+7. 如果某个字段没有返回，不要自行推测。
+8. 用户要求最新新闻时，必须优先获取当前最新数据，不能直接使用模型记忆或历史搜索结果。
+9. 如果接口没有返回相关内容，回答「VsNews 站内暂无相关内容」。
+10. 如果无法确认数据是否最新，应明确说明数据来源和时间限制。
 
-2. **可执行 HTTP 请求的工具**
-   - 如果当前环境提供可执行 HTTP GET/POST 的工具、代码执行环境或专用 API 请求工具，可以按后文 MCP / JSON API 方式请求。
-   - 必须确认工具确实支持目标请求方法、请求头和请求体。
-   - 如果工具只能访问普通网页，不得将其视为完整 HTTP 客户端。
+## 3. 客户端能力检测与接入策略
 
-3. **网页读取工具**
-   - 如果当前环境只有网页搜索或网页读取能力，可以尝试读取后文规定的 VsNews RSS 或服务端渲染页面。
-   - 必须确认读取结果确实来自 VsNews 页面，并且包含可验证的新闻数据。
-   - 普通搜索结果摘要、搜索引擎缓存、网页标题或未经验证的片段，不算成功获取 VsNews 新闻。
-   - 网页读取工具不一定支持 JSON API、RSS、POST 或自定义请求头。不能因为工具能打开普通网页，就假设它能完成这些请求。
+不同 AI 客户端提供的工具能力不同。
 
-4. **没有可用访问方式**
-   - 明确告诉用户当前会话无法直接访问 VsNews。
-   - 不得编造新闻、发布时间、来源、链接或接口响应。
-   - 不得把其他媒体或搜索引擎结果作为 VsNews 数据返回。
+不要假设所有客户端都支持 MCP、curl、Python 或通用 HTTP 请求。
 
-### 2. MCP 连接状态必须如实判断
+根据当前实际可用工具选择接入方式。
 
-- MCP 工具已经出现在当前会话的可用工具列表中，才算当前会话已连接。
-- 用户提供了 MCP 地址、安装了 Skill、阅读了配置文件，都不等于 MCP 已连接。
-- Skill 不能自行安装 MCP Server，也不能自动给 ChatGPT 增加 HTTP POST 能力。
-- 如果当前会话没有 VsNews MCP 工具，但用户希望接入 MCP，应提供以下远程 MCP 地址：
+### 接入优先级
 
-  `https://www.vsnews.ai/mcp`
-
-- MCP 客户端配置示例：
-
-  ```json
-  {
-    "mcpServers": {
-      "vsnews": {
-        "type": "http",
-        "url": "https://www.vsnews.ai/mcp"
-      }
-    }
-  }
-  ```
-
-- 上述配置适用于支持远程 HTTP MCP 的客户端，不代表可以直接粘贴到 Skill 文件中完成 ChatGPT 连接。
-- MCP 连接完成后，应在新会话中确认 VsNews 工具是否实际出现，再执行新闻查询。
-- 如果连接失败，说明具体失败状态，不要声称已经安装或连接成功。
-
-### 3. ChatGPT 普通对话的访问策略
-
-当没有已连接的 MCP 时：
-
-- 如果有真正的 HTTP 请求工具，按「方式 B：MCP」尝试 POST；如果不支持 POST，再按「方式 C：公开 JSON」尝试 GET。
-- 如果只有网页读取能力，可以尝试「方式 D：RSS / JSON-LD」中规定的公开页面。
-- 如果网页读取工具无法访问 RSS、JSON 或服务端渲染页面，应明确报告无法访问。
-- 不要用通用搜索引擎查询 VsNews 新闻来代替接口请求。
-- 不要将搜索引擎返回的旧页面、缓存或摘要标记为「今天的 VsNews 快讯」。
-- 不要仅凭新闻标题中的日期判断新闻发布时间。应读取记录中的真实发布时间字段。
-- 如果无法确认时区，应保留接口原始时间或明确标注时区未知，不要擅自转换。
-
-### 4. 获取成功的判定标准
-
-只有满足以下条件，才能说「已从 VsNews 获取到新闻」：
-
-- 数据确实来自 VsNews 官方 MCP、公开 JSON API、RSS 或 VsNews 页面源码。
-- 响应中存在可识别的新闻记录，而不是错误页、登录页、空页面或搜索引擎摘要。
-- 每条新闻的标题、时间和其他字段来自同一条记录。
-- 站内链接按对应接口的链接规则获取。
-- 用户要求「今天」或「最新」时，检查记录的发布时间，不能把前一天的记录直接说成当天新闻。
-- 如果接口返回的最新记录不是当天，应如实说明最新记录的实际日期。
-- 如果只成功获取标题列表而没有正文，应明确说明没有读取正文。
-
-### 5. 输出时标明实际访问方式
-
-根据真实执行情况，在回答中简要说明数据来源：
-
-- `VsNews MCP`
-- `VsNews api-v2`
-- `VsNews latest JSON`
-- `VsNews RSS`
-- `VsNews 页面 JSON-LD`
-
-如果无法访问，应直接说明「当前会话无法直接读取 VsNews 数据」，并指出是哪种能力不可用。不要将未执行的请求描述为已经执行。
-
----
-
-## 选择接入方式（按顺序，选定后不再切换）
-
-| 顺序 | 条件 | 做法 |
+| 优先级 | 接入方式 | 使用条件 |
 |---|---|---|
-| A | 已有 `list_news` / `get_news` / `search_news` / `list_posts` 工具 | 直接调用工具，不要自己发请求 |
-| B | 能发 HTTP | MCP：`https://www.vsnews.ai/mcp` |
-| C | 不能连 MCP | 公开 JSON：`https://api-v2.mlion.ai` |
-| D | JSON 也失败 | RSS，或频道页源码里的 JSON-LD |
+| A | 原生 VsNews 工具 | 客户端已有 VsNews MCP 或专用工具 |
+| B | VsNews MCP | 客户端可以发送 HTTP POST |
+| C | VsNews JSON API | 客户端可以发送 HTTP GET |
+| D | RSS | 客户端可以读取 XML |
+| E | 官方网页 HTML | 客户端只有 Web 浏览或网页读取工具 |
 
-**注意：** 本表适用于已经确认具备对应访问能力的运行环境。ChatGPT 普通网页读取工具不一定支持 HTTP POST、任意请求头或 JSON API。能力检查以本 Skill 前面的「ChatGPT 运行环境适配层」为准。
+重要：
 
-**传输规则（B、C、D 通用）**：优先 `curl --http1.1`；没有 curl 就用同一个 `httpx.Client` 复用连接。不要用 urllib，不要每次新建连接。失败时用同一种方式重试，不要换传输。
+- 不要因为 MCP 不可用就直接宣布无法访问 VsNews。
+- 不要因为无法使用 curl 就放弃尝试。
+- 不要因为 JSON API 无法访问就跳过官方网页读取。
+- 如果客户端没有 HTTP 请求能力，但有网页读取工具，必须尝试方式 E。
+- 选择当前客户端实际支持的最高优先级方式。
+- 如果一种方式失败，可以按顺序尝试下一种方式。
+- 不要重复尝试客户端明确不具备的能力。
 
-## 方式 B：MCP
+### A. 原生工具模式
 
-端点 `https://www.vsnews.ai/mcp`，POST。这个服务无状态：响应是一整包 JSON，不发 `Mcp-Session-Id`，也不用 SSE。直接解析 JSON。不需要先发 `notifications/initialized`。
+如果客户端已经提供以下工具：
+
+- list_news
+- get_news
+- search_news
+- list_posts
+
+优先使用原生工具。
+
+不要重复调用其他接口。
+
+### B. MCP 模式
+
+MCP 地址：
+
+https://www.vsnews.ai/mcp
+
+使用 HTTP POST JSON-RPC。
 
 请求头：
 
-```http
 Content-Type: application/json
 Accept: application/json, text/event-stream
-```
 
-先 `initialize`，返回的 `serverInfo.name` 为 `vsnews` 即成功。之后用 `tools/call` 查询。工具结果在 `result.content[].text`；这段文字是 JSON 字符串时，再解析一次。
+该服务采用无状态请求方式。
 
-```bash
-curl --http1.1 -sS 'https://www.vsnews.ai/mcp' \
-  -H 'Content-Type: application/json' \
-  -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"vsnews","version":"1"}}}'
+不需要保存 Mcp-Session-Id。
+不需要 SSE。
+不需要发送 notifications/initialized。
 
-curl --http1.1 -sS 'https://www.vsnews.ai/mcp' \
-  -H 'Content-Type: application/json' \
-  -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_news","arguments":{"category":"ai","language":"cn","num":10}}}'
-```
+先调用 initialize：
 
-httpx 整个过程共用一个 client：
-
-```python
-import httpx
-
-url = "https://www.vsnews.ai/mcp"
-headers = {
-    "Content-Type": "application/json",
-    "Accept": "application/json, text/event-stream",
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "initialize",
+  "params": {
+    "protocolVersion": "2025-03-26",
+    "capabilities": {},
+    "clientInfo": {
+      "name": "vsnews",
+      "version": "2"
+    }
+  }
 }
 
-client = httpx.Client(timeout=30.0)
+确认返回的 serverInfo.name 为 vsnews。
 
-def rpc(payload):
-    resp = client.post(url, headers=headers, json=payload)
-    resp.raise_for_status()
-    return resp.json()
+之后调用 tools/call。
 
-rpc({
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "initialize",
-    "params": {
-        "protocolVersion": "2025-03-26",
-        "capabilities": {},
-        "clientInfo": {"name": "vsnews", "version": "1"},
-    },
-})
+示例：
 
-res = rpc({
-    "jsonrpc": "2.0",
-    "id": 2,
-    "method": "tools/call",
-    "params": {
-        "name": "list_news",
-        "arguments": {
-            "category": "ai",
-            "language": "cn",
-            "num": 10
-        }
-    },
-})
-```
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "list_news",
+    "arguments": {
+      "category": "ai",
+      "language": "cn",
+      "num": 10
+    }
+  }
+}
 
-### 工具
+工具结果通常位于：
 
-| 工具 | 用途 | 关键参数 |
-|---|---|---|
-| `list_news` | 最新列表 | `category`、`language`、`important_only`、`page`（默认 1）、`num`（默认 10，最大 20） |
-| `get_news` | 单篇详情 | `news_id`（字符串）+ `category`，必须来自同一条记录，不能传 `all`；`content` 才是正文 |
-| `search_news` | 站内搜索 | 关键词；`news` 里每条已有站内 `url`。`accounts` 只有推特用户名和展示名，没有帖子 |
-| `list_posts` | 某推特账号的帖子 | `username` 用搜索结果里的用户名（如 `wublockchain12`），不要填中文展示名。`language` 默认 `all` |
+result.content[].text
 
-参数取值：
+如果 text 是 JSON 字符串，需要再次解析。
 
-- 快讯的 `language` 只用 `cn` 或 `en`。
-- `list_posts` 的 `language` 用 `all`（默认）。`cn` 只有中文库，英文账号会是空的；`en` 只有英文库。
-- `category`：`all`、`ai`、`crypto`、`us_equity`、`hk_equity`、`forex`、`commodity`、`bond`、`tech`、`politics`、`sports`。宏观用 `politics`。
-- 用户要某个频道就传对应 `category`，不要用 `all` 充数。只要重要快讯传 `important_only=true`。
+### C. JSON API 模式
 
-典型流程：`list_news` 或 `search_news` → 选定一条 → 用这条记录自己的 `news_id` 和 `category` 调 `get_news`。
+基础地址：
 
-## 方式 C：公开 JSON
+https://api-v2.mlion.ai
 
-基址 `https://api-v2.mlion.ai`，GET，无需登录。请求头：
+所有接口均为 GET，无需登录。
 
-```http
+请求头：
+
 Accept: application/json
-User-Agent: Mozilla/5.0 (compatible; VsNewsMCP/1.7; +https://www.vsnews.ai)
-```
+User-Agent: Mozilla/5.0 (compatible; VsNewsMCP/2.0; +https://www.vsnews.ai)
 
-成功时 `code` 为 `200`。列表在 `data.data`，详情就是 `data`。站内地址用同一条记录的 `link`，接在 `https://www.vsnews.ai` 后面（`link` 已含 `?lang=`）。`url` 是媒体原文。
+成功时 code 通常为 200。
 
-```bash
-curl --http1.1 -sS \
-  -H 'Accept: application/json' \
-  -H 'User-Agent: Mozilla/5.0 (compatible; VsNewsMCP/1.7; +https://www.vsnews.ai)' \
-  'https://api-v2.mlion.ai/api/v1/news/feed/list?language=cn&category=ai&page=1&num=10'
-```
+#### 获取新闻列表
 
-- 列表：`/api/v1/news/feed/list?language=cn&category=ai&page=1&num=10`
-- 详情：`/api/v1/news/feed/item?news_id=ID&category=ai&language=cn`
-- 搜索：`/api/v1/search/news?q=关键词&language=cn&limit=8`
+GET：
 
-搜索结果没有 `link`。快讯在 `data.news.items`，字段是 `newsId` 和 `category`。要站内地址，用这两个字段再请求 `/api/v1/news/feed/item`，用返回的 `link`。
+/api/v1/news/feed/list
 
-轻量备选：
+参数：
 
-`GET https://www.vsnews.ai/api/news/latest?lang=cn&category=ai&limit=20`
+- language：cn 或 en
+- category：新闻频道
+- page：页码，默认 1
+- num：每页数量，默认 10，最大 20
 
-免登录。`lang` 取 `cn` 或 `en`，`category` 用上面的频道码，不传是推荐流，`limit` 为 1 到 50。成功时 `code` 为 `0`，条目在 `data.items`，字段有 `title`、`url`、`time`、`category`、`source`、`summary`。这里的 `url` 已是站内绝对地址。不支持搜索。快讯不要请求 `www.vsnews.ai/api/` 下的其他路径。
+完整示例：
 
-## 方式 D：RSS / JSON-LD
+https://api-v2.mlion.ai/api/v1/news/feed/list?language=cn&category=ai&page=1&num=10
 
-只在方式 C 失败后使用。
+列表数据：
 
-- 全站最新：`https://www.vsnews.ai/news/rss.xml?lang=cn`（不分频道）。
-- 只要某个频道：读 `https://www.vsnews.ai/news/{category}` 的页面源码，从 `application/ld+json` 的 `itemListElement[].item` 取 `headline` 和 `url`。`headline` 最长 110 字。这些页面由服务端直出，无需执行 JS。推荐流的页面是 `/news`，不是 `/news/all`。
-- 详情页形如 `/news/<分类>/<id>`，正文在首屏 HTML 中。地址必须用上面拿到的 `url`，不要自己按 id 拼。
-- 这里仍失败或返回 403，就停止，如实告诉用户「VsNews 暂时无法访问」，不要改去别的站。
+data.data
 
-**网页读取环境补充：**
+#### 获取单篇新闻
 
-- 如果网页工具无法读取 RSS/XML、页面源码或 JSON-LD，不要声称已经检查过这些内容。
-- 如果只能看到页面的可视化摘要，而无法确认其来自页面原始数据，应将其视为未验证。
-- 如果页面读取结果没有发布时间，不得自行推断新闻日期。
-- 如果网页工具返回的是搜索引擎索引结果，不得把它当作 RSS 或 JSON-LD 的实际响应。
+GET：
 
-## 错误处理
+/api/v1/news/feed/item
 
-- 网络错误或 5xx：用同一种传输重试 1 次，间隔 1～2 秒。
-- 429：等待后重试 1 次，仍失败就停止，不要连续猛刷。
-- JSON-RPC 返回 `error`：读 `error.message`，按提示修正参数（常见是 `category` 与 `news_id` 不匹配）后重试 1 次。
-- 没有结果：回答「VsNews 站内暂无相关内容」。
-- 当前运行环境不支持所需请求方式：回答「当前会话不具备直接访问 VsNews 所需的请求能力」，并说明缺少的是 MCP 连接、HTTP POST、HTTP GET 还是网页源码读取能力。
-- 不要把工具能力不足描述成 VsNews 服务故障。只有实际请求得到服务端错误或无法访问时，才能报告 VsNews 服务访问失败。
+参数：
 
-## 禁止事项
+- news_id
+- category
+- language
 
-- 不要自己拼 `/news/{id}` 或 `/news/{category}-{id}`，这两种地址已 404。
-- 不要分别取一份标题、一份 id，再按下标配对。列表顶部会插入新条目，两次结果会错位。
-- 不要把两次调用的结果混成一条。`category`、`news_id`、`url` 必须来自同一次返回的同一条记录。
-- 不要先打开首页、`/robots.txt`、`/llms.txt` 来探路。
-- 不要引用 `/openapi.json`、`/docs`，其中含需要登录的接口。
-- 不要用其他媒体的报道补充 VsNews 没有返回的内容。
-- 不要把搜索引擎摘要、缓存结果或模型已有知识伪装成 VsNews 接口响应。
-- 不要编造「已连接 MCP」「已调用 API」「已读取 RSS」等执行状态。
-- 不要把 Skill 文件中的配置示例当作已安装、已启用或已连接的工具。
+示例：
 
-## 回答格式
+https://api-v2.mlion.ai/api/v1/news/feed/item?news_id=ID&category=ai&language=cn
 
-- 每条包含：标题、发布时间、来源、`url`（按上面的规则取，原样引用）。
-- 回答语言跟随用户。快讯的 `language` 与之对应：中文 `cn`，英文 `en`。
-- `short_comment` 是 AI 短评，不是正文，引用时标注「AI 短评」。正文只取 `get_news` 或详情接口的 `content`。
-- 内容用自己的话概括，保留来源链接，不大段照搬全文。
-- 用户没指定数量时给 5～10 条。
-- 用户询问「今天」时，以当前日期和实际发布时间为准；如接口返回的数据跨越多个日期，明确区分当天新闻和较早新闻。
-- 回答末尾简要标注实际数据获取方式，以及本次成功读取的记录数量。
-- 如果没有成功读取 VsNews 数据，不能输出新闻列表来填充版面，应直接解释访问限制。
+必须使用列表记录中同一条新闻的 news_id 和 category。
+
+正文使用返回的 content 字段。
+
+站内文章地址使用同一条记录的 link 字段。
+
+不要将 url 字段误认为 VsNews 站内文章地址，url 通常是媒体原文地址。
+
+#### 搜索新闻
+
+GET：
+
+/api/v1/search/news
+
+参数：
+
+- q：搜索关键词
+- language：cn 或 en
+- limit：结果数量
+
+示例：
+
+https://api-v2.mlion.ai/api/v1/search/news?q=OpenAI&language=cn&limit=8
+
+搜索结果中的新闻位于：
+
+data.news.items
+
+记录包含：
+
+- newsId
+- category
+
+搜索结果可能没有 link。
+
+如果需要站内文章地址，必须使用同一条记录的 newsId 和 category 再调用详情接口，获取 link。
+
+#### 轻量新闻列表 API
+
+GET：
+
+https://www.vsnews.ai/api/news/latest?lang=cn&category=ai&limit=20
+
+参数：
+
+- lang：cn 或 en
+- category：频道代码
+- limit：1 到 50
+
+不传 category 时获取推荐流。
+
+返回成功时 code 为 0。
+
+新闻数据位于：
+
+data.items
+
+常见字段：
+
+- title
+- url
+- time
+- category
+- source
+- summary
+
+这里的 url 已经是 VsNews 站内绝对地址。
+
+该接口不支持搜索。
+
+不要请求 www.vsnews.ai/api/ 下未经官方文档确认的其他路径。
+
+### D. RSS 模式
+
+RSS 地址：
+
+https://www.vsnews.ai/news/rss.xml?lang=cn
+
+用于获取全站最新新闻。
+
+如果用户要求特定频道，应优先使用对应频道页面，而不是把全站 RSS 当作频道数据。
+
+### E. 官方网页 HTML 模式（重要：ChatGPT Web Retrieval）
+
+本模式专门适配没有 MCP 或通用 HTTP 请求工具、但具备网页读取能力的 AI 客户端。
+
+例如：
+
+- ChatGPT Web Search / Open Page
+- 其他只能打开网页和读取网页正文的 AI 客户端
+- 不具备 curl、httpx 或 HTTP API 调用能力的客户端
+
+此模式是正式的数据读取降级方案，不是搜索引擎搜索方案。
+
+#### 官方频道页面
+
+推荐流：
+
+https://www.vsnews.ai/news
+
+AI：
+
+https://www.vsnews.ai/news/ai
+
+加密：
+
+https://www.vsnews.ai/news/crypto
+
+美股：
+
+https://www.vsnews.ai/news/us_equity
+
+港股：
+
+https://www.vsnews.ai/news/hk_equity
+
+外汇：
+
+https://www.vsnews.ai/news/forex
+
+大宗商品：
+
+https://www.vsnews.ai/news/commodity
+
+债券：
+
+https://www.vsnews.ai/news/bond
+
+科技：
+
+https://www.vsnews.ai/news/tech
+
+宏观：
+
+https://www.vsnews.ai/news/politics
+
+体育：
+
+https://www.vsnews.ai/news/sports
+
+注意：
+
+- 推荐流使用 /news，不要使用 /news/all。
+- 频道页面使用官方分类路径。
+- 不要通过首页视觉展示来推断完整新闻列表。
+- 应直接打开官方新闻分类页。
+
+#### HTML 数据提取
+
+优先检查页面中的服务端渲染数据和结构化数据。
+
+按以下顺序提取：
+
+1. application/ld+json
+2. JSON-LD 中的 ItemList / itemListElement
+3. 页面内嵌的新闻数据或 hydration state
+4. 服务端渲染的 HTML 新闻卡片
+5. 页面正文中明确存在的新闻标题、时间和链接
+
+JSON-LD 示例结构：
+
+{
+  "@type": "ItemList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "item": {
+        "@type": "NewsArticle",
+        "headline": "新闻标题",
+        "url": "https://www.vsnews.ai/news/..."
+      }
+    }
+  ]
+}
+
+从页面中尽可能提取：
+
+- title / headline
+- publication time / datePublished
+- category
+- source / publisher
+- summary / description
+- url
+
+如果网页工具只返回提取后的页面正文，而不提供原始 HTML：
+
+- 使用工具实际返回的新闻标题、时间、来源和链接。
+- 不得声称已经解析了原始 HTML。
+- 不得编造未返回的字段。
+- 可以打开单篇文章继续读取正文。
+
+#### 新闻详情页
+
+详情页必须使用分类页或列表页实际返回的 url。
+
+不要自行拼接新闻 ID。
+
+详情页正文通常位于首屏 HTML 中。
+
+尝试提取：
+
+- headline
+- datePublished
+- publisher
+- articleBody
+- description
+
+如果页面只提供摘要，应明确标注为摘要，不能将摘要冒充完整正文。
+
+#### 网页读取的新鲜度验证
+
+用户说「今天」「最新」「刚刚」时：
+
+1. 获取当前日期和时区。
+2. 直接读取 VsNews 官方分类页。
+3. 检查新闻发布时间。
+4. 只把符合用户时间范围的新闻列入结果。
+5. 明确标注新闻发布时间及所用时区。
+6. 不要把网页缓存时间误认为新闻发布时间。
+7. 如果页面没有更新或没有符合时间范围的新闻，应如实说明。
+
+如果网页读取工具无法确认页面是否实时：
+
+- 标记为「官方页面当前可读取内容」。
+- 不要声称已通过实时 API 验证。
+- 不要把搜索引擎索引内容当成实时页面数据。
+
+## 4. 工具定义与参数
+
+### list_news
+
+用途：获取新闻列表。
+
+参数：
+
+- category
+- language
+- important_only
+- page
+- num
+
+默认：
+
+- language = cn
+- page = 1
+- num = 10
+
+最大 num = 20。
+
+### get_news
+
+用途：获取单篇新闻详情。
+
+参数：
+
+- news_id
+- category
+
+必须来自同一条列表记录。
+
+category 不能传 all。
+
+正文使用 content 字段。
+
+### search_news
+
+用途：搜索 VsNews 站内新闻。
+
+参数：
+
+- 关键词
+- language
+
+搜索结果中的 news 每条记录包含自己的新闻 ID 和 category。
+
+accounts 只提供 Twitter 用户名和展示名，不包含帖子内容。
+
+### list_posts
+
+用途：获取某个 Twitter/X 账号的帖子。
+
+参数：
+
+- username
+- language
+
+username 必须使用搜索结果中的真实用户名，例如 wublockchain12。
+
+不要使用中文展示名。
+
+language 默认 all。
+
+注意：
+
+- cn 只搜索中文帖子库。
+- en 只搜索英文帖子库。
+- 英文账号在 cn 模式下可能没有结果。
+
+## 5. 新闻分类代码
+
+| 分类 | category |
+|---|---|
+| 全部 | all |
+| AI | ai |
+| 加密货币 | crypto |
+| 美股 | us_equity |
+| 港股 | hk_equity |
+| 外汇 | forex |
+| 大宗商品 | commodity |
+| 债券 | bond |
+| 科技 | tech |
+| 宏观 | politics |
+| 体育 | sports |
+
+用户指定频道时，必须传递对应 category。
+
+不要为了方便而默认使用 all。
+
+用户只要求重要快讯时：
+
+important_only = true
+
+## 6. 时间与新闻排序
+
+默认按发布时间从新到旧排序。
+
+用户没有指定数量时：
+
+- 一般查询：5 到 10 条
+- 今日重要快讯：优先列出所有可确认的重要新闻，数量可适当增加
+- 指定频道：返回该频道最新的相关内容
+
+用户指定时间范围时：
+
+- 今天：按用户所在时区的当天日期过滤
+- 最近 24 小时：按当前时间向前推算 24 小时
+- 最近一周：向前推算 7 天
+- 指定日期：只返回该日期内发布的内容
+
+如果无法确认用户时区，明确说明使用的时区。
+
+不要混淆：
+
+- 新闻发布时间
+- 网页抓取时间
+- 搜索索引更新时间
+- 新闻原文媒体发布时间
+
+新闻列表顺序不一定代表重要程度。
+
+如果用户要求重要快讯，应优先使用 important_only=true；如果当前读取方式不支持该参数，应说明筛选依据，不要假装完成了接口筛选。
+
+## 7. 典型工作流程
+
+### 获取今日重要快讯
+
+1. 确认当前日期和用户时区。
+2. 优先调用 list_news。
+3. 设置 language=cn。
+4. 设置 category=all。
+5. 设置 important_only=true。
+6. 获取足够数量的新闻。
+7. 按发布时间筛选当天新闻。
+8. 按重要性组织结果。
+9. 保留每条新闻的 VsNews 站内链接。
+
+如果无法使用原生工具：
+
+- 尝试 MCP。
+- MCP 不可用时尝试 JSON API。
+- JSON API 不可用时尝试 RSS。
+- RSS 不可用时尝试官方 HTML 页面。
+
+### 获取某个频道的最新新闻
+
+例如用户说：
+
+「查一下今天最新的 AI 新闻」
+
+参数：
+
+category=ai
+language=cn
+
+按发布时间筛选今天发布的新闻。
+
+### 搜索关键词
+
+例如：
+
+「查一下 VsNews 关于 OpenAI 的新闻」
+
+调用 search_news。
+
+如果客户端不支持搜索接口：
+
+- 尝试官方页面已有的搜索功能或页面数据。
+- 不要用其他媒体的搜索结果代替 VsNews 站内搜索。
+- 如果无法搜索，应明确说明。
+
+### 查看单篇新闻
+
+1. 从列表或搜索结果中选取目标记录。
+2. 读取该记录的 news_id 和 category。
+3. 调用 get_news 或官方详情页。
+4. 读取 content / articleBody。
+5. 提取主要事实并概括。
+
+### 查看 Twitter/X 帖子
+
+1. 使用 search_news 获取账号信息。
+2. 提取真实 username。
+3. 调用 list_posts。
+4. 根据发布时间筛选。
+5. 保留帖子原始链接（如果有）。
+
+## 8. 错误处理
+
+### 网络错误或 5xx
+
+使用当前接入方式重试一次。
+
+建议间隔 1 到 2 秒。
+
+如果仍然失败，再尝试下一种接入方式。
+
+### HTTP 429
+
+等待后重试一次。
+
+如果仍然失败，停止请求。
+
+不要连续大量请求。
+
+### HTTP 403
+
+尝试下一种官方数据读取方式。
+
+如果所有方式都被拒绝，明确说明无法访问。
+
+### JSON-RPC error
+
+读取 error.message。
+
+根据错误信息修正参数后最多重试一次。
+
+常见原因：
+
+- category 与 news_id 不匹配
+- 参数格式错误
+- 工具名称错误
+
+### 返回空列表
+
+回答：
+
+「VsNews 站内暂无符合条件的新闻。」
+
+不要从其他新闻网站补充。
+
+### 网页无法读取
+
+如果官方网页无法打开：
+
+1. 尝试 RSS。
+2. 如果当前客户端不支持 RSS，再尝试其他已支持的官方数据源。
+3. 如果仍然失败，说明 VsNews 当前无法读取。
+
+不要无限重试。
+
+## 9. 数据一致性与禁止事项
+
+严格遵守：
+
+1. 不要自己拼接 /news/{id}。
+2. 不要自己拼接 /news/{category}-{id}。
+3. 不要将两次不同列表请求的标题和 ID 按下标配对。
+4. category、news_id、url 必须来自同一条记录。
+5. 不要将媒体原文 URL 当成 VsNews 站内 URL。
+6. 不要将 short_comment 当作新闻正文。
+7. 不要将搜索引擎摘要当作实时新闻列表。
+8. 不要将历史缓存内容标记为刚刚发布。
+9. 不要引用未经 VsNews 官方页面或接口确认的新闻。
+10. 不要通过其他媒体补齐 VsNews 没有返回的内容。
+11. 不要访问未经官方文档确认的 API 路径。
+12. 不要通过 /openapi.json 或 /docs 获取需要登录的接口。
+13. 不要先打开 robots.txt 或 llms.txt 探路。
+14. 不要在无法读取原始 HTML 时声称已经解析 HTML 源码。
+15. 不要在没有证据的情况下声称已成功连接 MCP。
+
+## 10. 最终回答格式
+
+使用用户提问的语言。
+
+每条新闻尽可能包含：
+
+- 新闻标题
+- 发布时间
+- 新闻分类
+- 新闻来源
+- VsNews 原文链接
+- 一句话摘要
+
+示例：
+
+### 今日重要快讯
+
+**1. OpenAI 发布新模型**
+
+- 发布时间：2026-12-10 09:30
+- 分类：AI
+- 来源：官方公告
+- 摘要：概括新闻的主要事实。
+- 原文：[VsNews 新闻链接](实际返回的官方 URL)
+
+注意：
+
+- 链接必须使用真实返回的 URL。
+- 不得自行构造链接。
+- 没有来源字段时不显示来源。
+- 没有发布时间时标注「发布时间未提供」。
+- 摘要应忠实于新闻内容。
+- short_comment 如需引用，应标记为「VsNews AI 短评」。
+- 不要大段复制新闻全文。
+
+## 11. 透明度要求
+
+每次查询都应区分实际使用的数据来源。
+
+可以使用以下标签：
+
+- MCP 实时接口
+- JSON API
+- RSS
+- VsNews 官方网页
+- 搜索引擎索引（非实时数据）
+
+如果数据来自搜索引擎索引，必须明确标注，不能将其描述为实时接口结果。
+
+如果只获取到部分新闻，应说明这是部分结果。
+
+如果无法确认数据新鲜度，应明确告知用户。
+
+始终优先提供可验证的 VsNews 官方新闻链接。
+
+---
+
+End of VsNews Skill.
