@@ -170,7 +170,7 @@ GET：
 - language：cn 或 en
 - category：新闻频道
 - page：页码，默认 1
-- num：每页数量，默认 10，最大 20
+- num：每页数量，默认 10。给 agent 的建议不超过 20；接口本身最多接受 100
 - important_only：1 只返回重要快讯；0 或不传表示不筛选
 
 完整示例：
@@ -180,6 +180,8 @@ https://api-v2.mlion.ai/api/v1/news/feed/list?language=cn&category=ai&page=1&num
 列表数据：
 
 data.data
+
+time 是不带时区后缀的墙钟。不传 time_zone 时，language=cn 为 Asia/Shanghai，language=en 为 UTC。传了 time_zone 就按该时区。不要把没有后缀的时间当成 UTC，也不要自行补 Z。
 
 #### 获取单篇新闻
 
@@ -258,7 +260,7 @@ data.items
 
 - title
 - url
-- time
+- time：与 JSON 列表相同，是不带时区后缀的墙钟。不传时区时，lang=cn 为 Asia/Shanghai，lang=en 为 UTC
 - category
 - source
 - summary
@@ -375,7 +377,7 @@ JSON-LD 示例结构：
 从页面中尽可能提取：
 
 - title / headline
-- publication time / datePublished
+- publication time / datePublished。页面上看到的钟按访问设备的时区显示。JSON-LD 的 datePublished 与当次取数所用时区的墙钟一致，不带偏移；没有设备时区时，中文页按 Asia/Shanghai，英文页按 UTC。不要把没有后缀的时间当成 UTC，也不要自行补 Z。
 - category
 - source / publisher
 - summary / description
@@ -542,6 +544,14 @@ username 必须使用搜索结果中的真实用户名，例如 wublockchain12�
 - JSON 列表：important_only=1
 
 ## 6. 时间与新闻排序
+
+各来源的时间口径不同：
+
+- MCP 的 time 是 UTC，带 Z，形如 2026-12-08T02:36:36Z。换语言不会变。
+- JSON 列表、详情、搜索和轻量接口的 time 不带时区后缀。不传 time_zone 时，中文是 Asia/Shanghai 墙钟，英文是 UTC 墙钟。传了 time_zone 就按该时区的墙钟。
+- 网页上显示的时间按访问设备的时区。JSON-LD 的 datePublished 与当次页面取数的墙钟一致，不带偏移。
+
+不要把没有后缀的中文时间读成 UTC，也不要自行补 Z。
 
 默认按发布时间从新到旧排序。
 
