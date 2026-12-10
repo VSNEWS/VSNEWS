@@ -1,4 +1,3 @@
-
 ---
 name: vsnews
 description: >-
