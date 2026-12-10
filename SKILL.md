@@ -171,6 +171,7 @@ GET：
 - category：新闻频道
 - page：页码，默认 1
 - num：每页数量，默认 10，最大 20
+- important_only：1 只返回重要快讯；0 或不传表示不筛选
 
 完整示例：
 
@@ -214,7 +215,7 @@ GET：
 
 - q：搜索关键词
 - language：cn 或 en
-- limit：结果数量
+- limit：结果数量，默认 8，取 1 到 20
 
 示例：
 
@@ -453,6 +454,9 @@ JSON-LD 示例结构：
 
 - news_id
 - category
+- language
+
+默认 language = cn。
 
 必须来自同一条列表记录。
 
@@ -466,8 +470,18 @@ category 不能传 all。
 
 参数：
 
-- 关键词
+- query：搜索关键词
 - language
+- limit
+
+默认：
+
+- language = cn
+- limit = 8
+
+limit 必须是 1 到 20 的整数。
+
+JSON 搜索的关键词参数名是 q，不是 query。
 
 搜索结果中的 news 每条记录包含自己的新闻 ID 和 category。
 
@@ -481,12 +495,20 @@ accounts 只提供 Twitter 用户名和展示名，不包含帖子内容。
 
 - username
 - language
+- page
+- num
 
 username 必须使用搜索结果中的真实用户名，例如 wublockchain12。
 
 不要使用中文展示名。
 
-language 默认 all。
+默认：
+
+- language = all
+- page = 1
+- num = 8
+
+最大 num = 20。
 
 注意：
 
@@ -516,7 +538,8 @@ language 默认 all。
 
 用户只要求重要快讯时：
 
-important_only = true
+- MCP 工具：important_only=true
+- JSON 列表：important_only=1
 
 ## 6. 时间与新闻排序
 
@@ -546,7 +569,7 @@ important_only = true
 
 新闻列表顺序不一定代表重要程度。
 
-如果用户要求重要快讯，应优先使用 important_only=true；如果当前读取方式不支持该参数，应说明筛选依据，不要假装完成了接口筛选。
+如果用户要求重要快讯，MCP 传 important_only=true，JSON 列表传 important_only=1。当前读取方式不支持该参数时，应说明筛选依据，不要假装完成了接口筛选。
 
 ## 7. 典型工作流程
 
