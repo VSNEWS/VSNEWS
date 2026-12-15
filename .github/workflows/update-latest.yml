@@ -3,7 +3,7 @@ name: Update VsNews headlines
 on:
   schedule:
     # 09:00 Beijing time, weekdays. China has no daylight saving.
-    - cron: "0 1 * * 1-7"
+    - cron: "0 1 * * *"
   workflow_dispatch:
 
 permissions:
