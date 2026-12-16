@@ -76,6 +76,18 @@ claude mcp add --transport http vsnews https://www.vsnews.ai/mcp
 
 能调出 `list_news`，且返回的链接是 `https://www.vsnews.ai/...`，就说明接入成功。
 
+### 在 Glama 试用（推荐先试再接入）
+
+安装到本地客户端之前，可先在 Glama 浏览工具与质量评分，并用 [MCP Inspector](https://glama.ai/mcp/inspector) 在线试调：
+
+[![VsNews MCP connector](https://glama.ai/mcp/connectors/ai.vsnews/vsnews/badges/score.svg)](https://glama.ai/mcp/connectors/ai.vsnews/vsnews)
+
+- Glama：https://glama.ai/mcp/connectors/ai.vsnews/vsnews
+- 官方 Registry：\i.vsnews/vsnews\（[搜索](https://registry.modelcontextprotocol.io/v0.1/servers?search=vsnews)）
+- 介绍页：https://www.vsnews.ai/mcp.html
+
+
+
 ## 能用来做什么
 
 - **晨报机器人**：定时拉取 RSS，推送到 Telegram、飞书、钉钉、Discord、企业微信。
