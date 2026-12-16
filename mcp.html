@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VsNews MCP — AI, tech &amp; finance news for agents</title>
+  <meta name="description" content="Remote MCP for VsNews realtime news. No API key. Open tools on Glama or connect at https://www.vsnews.ai/mcp" />
+  <style>
+    :root { color-scheme: light dark; --fg: #111; --muted: #555; --bg: #f7f7f5; --card: #fff; --link: #0b57d0; }
+    @media (prefers-color-scheme: dark) {
+      :root { --fg: #f2f2f2; --muted: #aaa; --bg: #121212; --card: #1c1c1c; --link: #8ab4f8; }
+    }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.5; }
+    main { max-width: 40rem; margin: 0 auto; padding: 3rem 1.25rem; }
+    h1 { font-size: 1.75rem; margin: 0 0 0.5rem; }
+    p { color: var(--muted); }
+    .card { background: var(--card); border-radius: 12px; padding: 1.25rem; margin: 1.5rem 0; }
+    code { font-size: 0.95em; }
+    a { color: var(--link); }
+    ul { padding-left: 1.2rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>VsNews MCP</h1>
+    <p>Realtime AI, tech and finance news for Claude, Cursor and other MCP clients. Read-only, no API key.</p>
+
+    <div class="card">
+      <p><strong>Endpoint</strong></p>
+      <p><code>https://www.vsnews.ai/mcp</code></p>
+      <p>
+        Browse tools, scores and try online on
+        <a href="https://glama.ai/mcp/connectors/ai.vsnews/vsnews">Glama (VsNews MCP connector)</a>.
+      </p>
+      <p>
+        <a href="https://glama.ai/mcp/connectors/ai.vsnews/vsnews">
+          <img alt="VsNews MCP connector score" src="https://glama.ai/mcp/connectors/ai.vsnews/vsnews/badges/score.svg" />
+        </a>
+      </p>
+    </div>
+
+    <ul>
+      <li>Official registry: <code>ai.vsnews/vsnews</code></li>
+      <li>Site: <a href="https://www.vsnews.ai">vsnews.ai</a></li>
+      <li>Repo: <a href="https://github.com/VSNEWS/VSNEWS">github.com/VSNEWS/VSNEWS</a></li>
+      <li>JSON: <code>GET /api/news/latest</code> · RSS: <code>/news/rss.xml</code></li>
+    </ul>
+  </main>
+</body>
+</html>
