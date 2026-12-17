@@ -2,7 +2,7 @@
 
 来源：[VsNews](https://www.vsnews.ai)，AI、科技与财经新闻。这一页是当天新闻，标题链回原文。每一天的副本在 [VsNews新闻归档](archive/README.md)。
 
-更新日期：2026-12-16（北京时间）
+更新日期：2026-12-17（北京时间）
 
 - 美股 · [道琼斯期货下跌，道琼斯指数和英伟达创下新低；Anthropic、SpaceX和Cloudflare上涨](https://www.vsnews.ai/news/us_equity/44324?lang=cn)（2026-12-16 08:59:29+08:00）
   开盘表现强劲的势头又一次未能持续，道琼斯指数和英伟达都创下新低。Anthropic和Cloudflare则表现出色。
