@@ -2,7 +2,7 @@
 
 来源：[VsNews](https://www.vsnews.ai)，AI、科技与财经新闻。这一页是当天新闻，标题链回原文。每一天的副本在 [VsNews新闻归档](archive/README.md)。
 
-更新日期：2026-12-20（北京时间）
+更新日期：2026-12-21（北京时间）
 
 - 美股 · [2027年更佳的AI股票：Nvidia与Anthropic](https://www.vsnews.ai/news/us_equity/49493?lang=cn)（2026-12-20 07:05:01+08:00）
   虽然Nvidia的上涨潜力更大，但它必须获得积极的新闻报道才能扭转局面。
