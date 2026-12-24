@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "vsnews": {
+      "type": "streamable-http",
+      "url": "https://www.vsnews.ai/mcp"
+    }
+  }
+}
