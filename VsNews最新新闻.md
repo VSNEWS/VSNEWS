@@ -2,7 +2,7 @@
 
 来源：[VsNews](https://www.vsnews.ai)，AI、科技与财经新闻。这一页是当天新闻，标题链回原文。每一天的副本在 [VsNews新闻归档](archive/README.md)。
 
-更新日期：2026-12-25（北京时间）
+更新日期：2026-12-26（北京时间）
 
 - 美股 · [今日股市动态，12月24日：随着SpaceX reportedly计划2500亿美元的AI芯片采购，Nvidia股票上涨](https://www.vsnews.ai/news/us_equity/55050?lang=cn)（2026-12-24 12:24:47-10:00）
   关于SpaceX可能进行大规模AI芯片采购的报道使得Nvidia再次成为焦点，因为投资者在考虑激增的需求与持续的贸易不确定性之间的平衡。
