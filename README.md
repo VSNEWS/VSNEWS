@@ -9,6 +9,7 @@
 [![MCP](https://img.shields.io/badge/MCP-远程服务-green)](https://www.vsnews.ai/mcp)
 [![Free](https://img.shields.io/badge/价格-终身免费-brightgreen)](https://www.vsnews.ai)
 [![VsNews MCP on mcprush](https://mcprush.com/badge/vsnews-mcp/score.svg?theme=light)](https://mcprush.com/to/vsnews-mcp?ref=badge)
+
 [中文](README.md) | [English](README.en.md)
 
 </div>
