@@ -8,6 +8,7 @@
 [![RSS](https://img.shields.io/badge/RSS-subscribe-orange)](https://www.vsnews.ai/news/rss.xml?lang=en)
 [![MCP](https://img.shields.io/badge/MCP-remote-green)](https://www.vsnews.ai/mcp)
 [![Free](https://img.shields.io/badge/price-free%20for%20life-brightgreen)](https://www.vsnews.ai/?lang=en)
+[![VsNews MCP on mcprush](https://mcprush.com/badge/vsnews-mcp/score.svg?theme=light)](https://mcprush.com/to/vsnews-mcp?ref=badge)
 
 [中文](README.md) | [English](README.en.md)
 
